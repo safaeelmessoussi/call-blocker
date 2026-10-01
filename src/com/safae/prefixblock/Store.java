@@ -5,11 +5,12 @@ import android.content.SharedPreferences;
 
 import java.util.List;
 
-/** Settings and the blocked-calls log, kept in SharedPreferences. */
+/** Settings, block rules and the blocked-calls log. Every change is saved immediately. */
 public final class Store {
     private static final String PREFS = "prefixblock";
     private static final String K_ENABLED = "enabled";
     private static final String K_PREFIXES = "prefixes";
+    private static final String K_NUMBERS = "numbers";
     private static final String K_HIDDEN = "block_hidden";
     private static final String K_CALLLOG = "show_in_call_log";
     private static final String K_LOG = "log";
@@ -21,21 +22,36 @@ public final class Store {
         sp = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    // ---- toggles ----
     public boolean isEnabled() { return sp.getBoolean(K_ENABLED, true); }
-    public String getPrefixesText() { return sp.getString(K_PREFIXES, "+49"); }
-    public List<String> getPrefixes() { return Rules.parsePrefixes(getPrefixesText()); }
+    public void setEnabled(boolean v) { sp.edit().putBoolean(K_ENABLED, v).apply(); }
     public boolean blockHidden() { return sp.getBoolean(K_HIDDEN, false); }
+    public void setBlockHidden(boolean v) { sp.edit().putBoolean(K_HIDDEN, v).apply(); }
     public boolean showInCallLog() { return sp.getBoolean(K_CALLLOG, false); }
+    public void setShowInCallLog(boolean v) { sp.edit().putBoolean(K_CALLLOG, v).apply(); }
 
-    public void save(boolean enabled, String prefixesText, boolean hidden, boolean callLog) {
-        sp.edit()
-                .putBoolean(K_ENABLED, enabled)
-                .putString(K_PREFIXES, Rules.join(Rules.parsePrefixes(prefixesText)))
-                .putBoolean(K_HIDDEN, hidden)
-                .putBoolean(K_CALLLOG, callLog)
-                .apply();
+    // ---- rules ----
+    public List<String> getPrefixes() { return Rules.parseList(sp.getString(K_PREFIXES, "+49")); }
+    public List<String> getNumbers() { return Rules.parseList(sp.getString(K_NUMBERS, "")); }
+
+    /** Adds an entry. Returns the normalised value, or null if it was empty / already present. */
+    public synchronized String add(boolean prefix, String raw) {
+        String n = Rules.normalize(raw);
+        if (n.length() == 0) return null;
+        List<String> list = prefix ? getPrefixes() : getNumbers();
+        if (list.contains(n)) return null;
+        list.add(n);
+        sp.edit().putString(prefix ? K_PREFIXES : K_NUMBERS, Rules.join(list)).commit();
+        return n;
     }
 
+    public synchronized void remove(boolean prefix, String value) {
+        List<String> list = prefix ? getPrefixes() : getNumbers();
+        list.remove(value);
+        sp.edit().putString(prefix ? K_PREFIXES : K_NUMBERS, Rules.join(list)).commit();
+    }
+
+    // ---- log ----
     public synchronized void addLog(String line) {
         String old = sp.getString(K_LOG, "");
         String all = old.length() == 0 ? line : line + "\n" + old;

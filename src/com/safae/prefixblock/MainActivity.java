@@ -10,14 +10,20 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.util.List;
 
 public class MainActivity extends Activity {
     private static final String ROLE = "android.app.role.CALL_SCREENING";
@@ -26,8 +32,7 @@ public class MainActivity extends Activity {
     private Store store;
     private TextView status;
     private Button activate;
-    private CheckBox enabled, hidden, callLog;
-    private EditText prefixes;
+    private LinearLayout prefixList, numberList;
     private TextView log;
 
     @Override
@@ -43,11 +48,11 @@ public class MainActivity extends Activity {
         root.setPadding(pad, pad, pad, pad);
         scroll.addView(root);
 
-        TextView title = text("Prefix Call Blocker", 24, true);
-        root.addView(title);
-        root.addView(text("Rejects calls from numbers starting with the prefixes below, before your phone rings.", 14, false));
+        root.addView(text("Call Blocker", 24, true));
+        root.addView(text("Rejects matching calls before your phone rings. Changes are saved automatically.", 14, false));
         root.addView(space(16));
 
+        // Activation status
         status = text("", 16, true);
         status.setPadding(dp(14), dp(12), dp(14), dp(12));
         root.addView(status);
@@ -57,44 +62,44 @@ public class MainActivity extends Activity {
             public void onClick(View v) { requestRole(); }
         });
         root.addView(activate);
-        root.addView(space(16));
-
-        enabled = new CheckBox(this);
-        enabled.setText("Blocking on");
-        root.addView(enabled);
         root.addView(space(8));
 
-        root.addView(text("Block numbers starting with (one per line):", 15, true));
-        prefixes = new EditText(this);
-        prefixes.setInputType(InputType.TYPE_CLASS_PHONE);
-        prefixes.setSingleLine(false);
-        prefixes.setMinLines(3);
-        prefixes.setGravity(Gravity.TOP);
-        prefixes.setHint("+49\n+44");
-        root.addView(prefixes);
-        root.addView(text("Tip: +49 and 0049 are treated the same.", 13, false));
-        root.addView(space(8));
-
-        hidden = new CheckBox(this);
-        hidden.setText("Also block hidden / private numbers");
-        root.addView(hidden);
-        callLog = new CheckBox(this);
-        callLog.setText("Show blocked calls in the phone's call log");
-        root.addView(callLog);
-
-        Button save = new Button(this);
-        save.setText("Save");
-        save.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                store.save(enabled.isChecked(), prefixes.getText().toString(),
-                        hidden.isChecked(), callLog.isChecked());
-                prefixes.setText(store.getPrefixesText());
-                Toast.makeText(MainActivity.this, "Saved", Toast.LENGTH_SHORT).show();
-            }
+        // Toggles (saved instantly)
+        CheckBox enabled = checkbox("Blocking on", store.isEnabled());
+        enabled.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton c, boolean v) { store.setEnabled(v); }
         });
-        root.addView(save);
+        root.addView(enabled);
+        CheckBox hidden = checkbox("Also block hidden / private numbers", store.blockHidden());
+        hidden.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton c, boolean v) { store.setBlockHidden(v); }
+        });
+        root.addView(hidden);
+        CheckBox callLog = checkbox("Show blocked calls in the phone's call log", store.showInCallLog());
+        callLog.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton c, boolean v) { store.setShowInCallLog(v); }
+        });
+        root.addView(callLog);
+        root.addView(space(20));
+
+        // Prefix rules
+        root.addView(text("Block numbers starting with", 18, true));
+        root.addView(addRow(true, "e.g. +49"));
+        prefixList = new LinearLayout(this);
+        prefixList.setOrientation(LinearLayout.VERTICAL);
+        root.addView(prefixList);
+        root.addView(space(20));
+
+        // Exact numbers
+        root.addView(text("Block specific numbers", 18, true));
+        root.addView(addRow(false, "e.g. +4915112345678 or 0612345678"));
+        numberList = new LinearLayout(this);
+        numberList.setOrientation(LinearLayout.VERTICAL);
+        root.addView(numberList);
+        root.addView(text("Local numbers like 06… are stored as +2126…, and 00 is read as +.", 13, false));
         root.addView(space(24));
 
+        // Log
         root.addView(text("Blocked calls", 18, true));
         log = text("", 14, false);
         log.setTypeface(Typeface.MONOSPACE);
@@ -107,15 +112,84 @@ public class MainActivity extends Activity {
         root.addView(clear);
         root.addView(space(24));
 
-        root.addView(text("Note: contacts saved in your phone are never blocked. To make blocked callers hear "
-                + "\"number not available\" instead of your voicemail, disable voicemail / call forwarding with your operator.", 13, false));
+        root.addView(text("Note: numbers saved in your contacts are never blocked (Android rule). "
+                + "To make blocked callers hear \"number not available\" instead of your voicemail, "
+                + "turn off voicemail / call forwarding (dial ##002#).", 13, false));
 
         setContentView(scroll);
+    }
 
-        enabled.setChecked(store.isEnabled());
-        prefixes.setText(store.getPrefixesText());
-        hidden.setChecked(store.blockHidden());
-        callLog.setChecked(store.showInCallLog());
+    /** An input field + "Add" button. */
+    private LinearLayout addRow(final boolean prefix, String hint) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_PHONE);
+        input.setSingleLine(true);
+        input.setHint(hint);
+        input.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        row.addView(input, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        Button add = new Button(this);
+        add.setText("Add");
+        row.addView(add);
+
+        final Runnable doAdd = new Runnable() {
+            public void run() {
+                String raw = input.getText().toString();
+                if (raw.trim().length() == 0) return;
+                String n = store.add(prefix, raw);
+                if (n == null) {
+                    Toast.makeText(MainActivity.this, "Already in the list or not a valid number", Toast.LENGTH_SHORT).show();
+                } else {
+                    input.setText("");
+                    Toast.makeText(MainActivity.this, "Added " + n, Toast.LENGTH_SHORT).show();
+                    hideKeyboard(input);
+                }
+                refresh();
+            }
+        };
+        add.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { doAdd.run(); }
+        });
+        input.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            public boolean onEditorAction(TextView v, int actionId, KeyEvent e) {
+                doAdd.run();
+                return true;
+            }
+        });
+        return row;
+    }
+
+    private void fillList(LinearLayout container, final boolean prefix, List<String> items, String empty) {
+        container.removeAllViews();
+        if (items.isEmpty()) {
+            TextView t = text(empty, 14, false);
+            t.setAlpha(0.6f);
+            container.addView(t);
+            return;
+        }
+        for (final String item : items) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView t = text((prefix ? item + "…" : item), 17, false);
+            t.setTypeface(Typeface.MONOSPACE);
+            row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            Button del = new Button(this);
+            del.setText("Remove");
+            del.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    store.remove(prefix, item);
+                    Toast.makeText(MainActivity.this, "Removed " + item, Toast.LENGTH_SHORT).show();
+                    refresh();
+                }
+            });
+            row.addView(del);
+            container.addView(row);
+        }
     }
 
     @Override
@@ -169,8 +243,24 @@ public class MainActivity extends Activity {
         }
         status.setTextColor(Color.WHITE);
         status.setBackground(bg);
+
+        fillList(prefixList, true, store.getPrefixes(), "No prefixes yet.");
+        fillList(numberList, false, store.getNumbers(), "No numbers yet.");
+
         String l = store.getLog();
         log.setText(l.length() == 0 ? "No calls blocked yet." : l);
+    }
+
+    private void hideKeyboard(View v) {
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
+    }
+
+    private CheckBox checkbox(String label, boolean checked) {
+        CheckBox c = new CheckBox(this);
+        c.setText(label);
+        c.setChecked(checked);
+        return c;
     }
 
     private TextView text(String s, int sp, boolean bold) {

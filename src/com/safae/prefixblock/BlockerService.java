@@ -10,7 +10,7 @@ import java.util.Locale;
 
 /**
  * Android asks this service about every incoming call from a number that is not in
- * your contacts, BEFORE the phone rings. Matching calls are rejected immediately,
+ * your contacts, BEFORE the phone rings. It checks blocked numbers and prefixes. Matching calls are rejected immediately,
  * so your phone never rings and the network handles the call as "rejected".
  */
 public class BlockerService extends CallScreeningService {
@@ -32,8 +32,10 @@ public class BlockerService extends CallScreeningService {
                 if (hidden) {
                     if (store.blockHidden()) { block = true; reason = "hidden number"; number = "Hidden"; }
                 } else {
-                    String p = Rules.match(number, store.getPrefixes());
-                    if (p != null) { block = true; reason = "starts with " + p; }
+                    String x = Rules.matchExact(number, store.getNumbers());
+                    String p = x == null ? Rules.matchPrefix(number, store.getPrefixes()) : null;
+                    if (x != null) { block = true; reason = "blocked number"; }
+                    else if (p != null) { block = true; reason = "starts with " + p; }
                 }
             }
         } catch (Throwable t) {
