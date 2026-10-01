@@ -27,13 +27,13 @@ public class BlockerService extends CallScreeningService {
             if (store.isEnabled() && details.getCallDirection() == DIRECTION_INCOMING) {
                 Uri handle = details.getHandle();
                 number = handle == null ? "" : handle.getSchemeSpecificPart();
-                boolean hidden = number == null || Rules.normalize(number).length() == 0
+                boolean hidden = number == null || Rules.normalize(number, store.getCountryCode()).length() == 0
                         || details.getHandlePresentation() != PRESENTATION_ALLOWED;
                 if (hidden) {
                     if (store.blockHidden()) { block = true; reason = "hidden number"; number = "Hidden"; }
                 } else {
-                    String x = Rules.matchExact(number, store.getNumbers());
-                    String p = x == null ? Rules.matchPrefix(number, store.getPrefixes()) : null;
+                    String x = Rules.matchExact(number, store.getNumbers(), store.getCountryCode());
+                    String p = x == null ? Rules.matchPrefix(number, store.getPrefixes(), store.getCountryCode()) : null;
                     if (x != null) { block = true; reason = "blocked number"; }
                     else if (p != null) { block = true; reason = "starts with " + p; }
                 }

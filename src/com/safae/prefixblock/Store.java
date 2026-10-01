@@ -14,12 +14,37 @@ public final class Store {
     private static final String K_HIDDEN = "block_hidden";
     private static final String K_CALLLOG = "show_in_call_log";
     private static final String K_LOG = "log";
+    private static final String K_CC = "country_code";
     private static final int MAX_LOG = 100;
 
     private final SharedPreferences sp;
+    private final Context ctx;
 
     public Store(Context ctx) {
-        sp = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        this.ctx = ctx.getApplicationContext();
+        sp = this.ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    // ---- country code for local numbers (0...) ----
+    /** Saved value, or the SIM's country, or +212. Digits only, e.g. "41". */
+    public String getCountryCode() {
+        String saved = sp.getString(K_CC, null);
+        if (saved != null && Rules.digitsOnly(saved).length() > 0) return Rules.digitsOnly(saved);
+        try {
+            android.telephony.TelephonyManager tm =
+                    (android.telephony.TelephonyManager) ctx.getSystemService(Context.TELEPHONY_SERVICE);
+            String cc = tm == null ? null : Rules.countryCodeForIso(tm.getSimCountryIso());
+            if (cc != null) return cc;
+        } catch (Throwable ignored) { }
+        return Rules.DEFAULT_COUNTRY_CODE;
+    }
+
+    /** Returns false if the value has no digits. */
+    public boolean setCountryCode(String raw) {
+        String d = Rules.digitsOnly(raw);
+        if (d.length() == 0 || d.length() > 4) return false;
+        sp.edit().putString(K_CC, d).apply();
+        return true;
     }
 
     // ---- toggles ----
@@ -36,7 +61,7 @@ public final class Store {
 
     /** Adds an entry. Returns the normalised value, or null if it was empty / already present. */
     public synchronized String add(boolean prefix, String raw) {
-        String n = Rules.normalize(raw);
+        String n = Rules.normalize(raw, getCountryCode());
         if (n.length() == 0) return null;
         List<String> list = prefix ? getPrefixes() : getNumbers();
         if (list.contains(n)) return null;

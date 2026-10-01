@@ -11,7 +11,8 @@ Most blocking apps let the call ring once and then hang up, so the caller learns
 Other details:
 
 - Rules are saved as soon as you add or remove them. There's no Save button.
-- Numbers are normalised, so `+49…`, `0049…` and `+49 151-…` all match. Local Moroccan numbers like `0612345678` are stored as `+212612345678`, so they match however the network sends them.
+- Numbers are normalised, so `+49…`, `0049…` and `+49 151-…` all match. Numbers typed without a country code use **your country code**. The app detects it from the SIM, and you can change it. For example, with `+41` set, `079 123 45 67` is stored as `+41791234567`.
+- Works on **any SIM in the phone**, including a Swiss SIM, a Moroccan SIM, or both in a dual-SIM phone.
 - The app keeps a list of blocked calls (time, number, which rule matched).
 - You can choose whether blocked calls also appear in the phone's call log.
 - No internet permission, no ads, no tracking. About 35 KB.
@@ -35,6 +36,7 @@ Updating from an older version: install the new APK over the old one. Your rules
 - **Block a number:** type it under *Block specific numbers* and tap **Add**.
 - **Unblock:** tap **Remove** next to the entry.
 - **Pause everything:** untick **Blocking on**.
+- **Country code:** check that *My country code* shows your SIM's country (`41` for a Swiss SIM, `212` for a Moroccan one). Tap **Set** after changing it.
 
 **Test it:** add a friend's number (or the first digits of it), ask them to call you, and check that your phone stays silent. Then remove it.
 
@@ -55,7 +57,17 @@ To get the second result, turn off voicemail and call forwarding by dialling thi
 | `##67#` | Cancels only "forward when busy". Rejected calls go through this one |
 | `*#67#` | Checks whether "forward when busy" is still on |
 
-**inwi / win by inwi:** `##002#` turns off the inwi voicemail. To turn it back on later, dial `**67*123#` for "busy", or `**61*123#` / `**62*123#` for "no answer" / "unreachable". On a Samsung you can also check under *Phone app → ⋮ → Settings → Supplementary services → Call forwarding*.
+Dial the code with the SIM that receives the unwanted calls. On a dual-SIM phone the dialler asks which SIM to use.
+
+**Migros Mobile / M-Budget Mobile (Switzerland, COMBOX):**
+- Dial `##002#`. This is the standard GSM code and works on Migros' network.
+- Or turn it off online: log in at [mobile.migros.ch](https://mobile.migros.ch/de/hilfe/mobile-abo-combox) → *Mein Konto* → *Dienste verwalten* → *Anrufe, Umleitungen und COMBOX* → turn COMBOX and call forwarding off.
+- Customer service: 0800 15 17 28.
+- When you're abroad, turning COMBOX off also avoids roaming charges for forwarded calls.
+
+**inwi / win by inwi (Morocco):** `##002#` turns off the inwi voicemail. To turn it back on later, dial `**67*123#` for "busy", or `**61*123#` / `**62*123#` for "no answer" / "unreachable".
+
+On a Samsung you can check the result under *Phone app → ⋮ → Settings → Supplementary services → Call forwarding* (pick the SIM).
 
 > An app can't make a phone number look nonexistent. The network already knows your phone is reachable before the app sees the call. Rejecting before it rings, with no voicemail behind it, is as close as you can get from the phone.
 
@@ -64,7 +76,7 @@ To get the second result, turn off voicemail and call forwarding by dialling thi
 - **Contacts are never blocked.** Android only sends calls from numbers that aren't in your contacts to a non-dialer screening app.
 - Only one app can hold the *Caller ID & spam* role at a time.
 - Blocking a whole country code also blocks real calls from that country.
-- Local numbers (starting with a single `0`) are treated as Moroccan (`+212`). Change `DEFAULT_COUNTRY_CODE` in `Rules.java` for another country.
+- Local numbers (starting with a single `0`) use the country code set in the app. On a dual-SIM phone there's one setting for both SIMs, so set the country whose local numbers you type most. Numbers with `+` or `00` always work.
 
 ## Build from source
 

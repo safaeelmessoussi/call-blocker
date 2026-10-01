@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private Button activate;
     private LinearLayout prefixList, numberList;
     private TextView log;
+    private TextView countryHint;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -80,6 +81,44 @@ public class MainActivity extends Activity {
             public void onCheckedChanged(CompoundButton c, boolean v) { store.setShowInCallLog(v); }
         });
         root.addView(callLog);
+        root.addView(space(12));
+
+        // Country code for local numbers
+        root.addView(text("My country code (for numbers typed without +)", 15, true));
+        LinearLayout ccRow = new LinearLayout(this);
+        ccRow.setOrientation(LinearLayout.HORIZONTAL);
+        ccRow.setGravity(Gravity.CENTER_VERTICAL);
+        ccRow.addView(text("+", 18, true));
+        final EditText cc = new EditText(this);
+        cc.setInputType(InputType.TYPE_CLASS_NUMBER);
+        cc.setSingleLine(true);
+        cc.setText(store.getCountryCode());
+        cc.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        ccRow.addView(cc, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        Button ccSave = new Button(this);
+        ccSave.setText("Set");
+        ccRow.addView(ccSave);
+        final Runnable saveCc = new Runnable() {
+            public void run() {
+                if (store.setCountryCode(cc.getText().toString())) {
+                    cc.setText(store.getCountryCode());
+                    Toast.makeText(MainActivity.this, "Country code set to +" + store.getCountryCode(), Toast.LENGTH_SHORT).show();
+                    hideKeyboard(cc);
+                    refresh();
+                } else {
+                    Toast.makeText(MainActivity.this, "Enter digits only, e.g. 41 or 212", Toast.LENGTH_SHORT).show();
+                }
+            }
+        };
+        ccSave.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { saveCc.run(); }
+        });
+        cc.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            public boolean onEditorAction(TextView v, int actionId, KeyEvent e) { saveCc.run(); return true; }
+        });
+        root.addView(ccRow);
+        countryHint = text("", 13, false);
+        root.addView(countryHint);
         root.addView(space(20));
 
         // Prefix rules
@@ -92,11 +131,10 @@ public class MainActivity extends Activity {
 
         // Exact numbers
         root.addView(text("Block specific numbers", 18, true));
-        root.addView(addRow(false, "e.g. +4915112345678 or 0612345678"));
+        root.addView(addRow(false, "e.g. +4915112345678"));
         numberList = new LinearLayout(this);
         numberList.setOrientation(LinearLayout.VERTICAL);
         root.addView(numberList);
-        root.addView(text("Local numbers like 06… are stored as +2126…, and 00 is read as +.", 13, false));
         root.addView(space(24));
 
         // Log
@@ -246,6 +284,10 @@ public class MainActivity extends Activity {
 
         fillList(prefixList, true, store.getPrefixes(), "No prefixes yet.");
         fillList(numberList, false, store.getNumbers(), "No numbers yet.");
+
+        String c = store.getCountryCode();
+        countryHint.setText("Numbers starting with a single 0 are read as +" + c + " (e.g. 0"
+                + ("41".equals(c) ? "79… → +4179…" : "6… → +" + c + "6…") + "). 00 is read as +.");
 
         String l = store.getLog();
         log.setText(l.length() == 0 ? "No calls blocked yet." : l);
