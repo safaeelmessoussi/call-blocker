@@ -34,6 +34,23 @@ public class RulesTest {
         eq(Rules.countryCodeForIso("CH"), "41", "iso ch");
         eq(Rules.countryCodeForIso("ma"), "212", "iso ma");
         eq(Rules.countryCodeForIso("xx"), null, "iso unknown");
+        // exact numbers match on the last 9 digits, whatever country code was used
+        List<String> ex = Rules.parseList(Rules.normalize("0522647171", "41"));
+        eq(Rules.matchExact("+212522647171", ex, "41"), "+41522647171", "exact by last 9 digits");
+        // business filter
+        List<String> biz = Arrays.asList("Epiltech");
+        eq(Rules.matchBusiness("J-1 Plus qu'un jour! WhatsApp: tinyurl.com/epiltech-gf Tel: 0522647171", biz), "Epiltech", "sms link");
+        eq(Rules.matchBusiness("Centre Epiltech\nBonjour Safaa", biz), "Epiltech", "whatsapp title");
+        eq(Rules.matchBusiness("EPIL TECH promo", biz), "Epiltech", "spaces/case");
+        eq(Rules.matchBusiness("Épiltech", biz), "Epiltech", "accent");
+        eq(Rules.matchBusiness("Salut, on se voit demain ?", biz), null, "normal message");
+        eq(Rules.matchBusiness("anything", Arrays.asList("ab")), null, "too-short keyword ignored");
+        eq(Rules.extractNumbers("Tel: 0522647171 ou +212 5 22 64 71 72, du 16 au 28, 100dhs"),
+                Arrays.asList("0522647171", "+212 5 22 64 71 72"), "extract numbers");
+        eq(Rules.suffixKey("+212522647171"), "522647171", "suffix key");
+        eq(Rules.matchLearned("+212522647171", Arrays.asList("522647171")), "522647171", "learned match intl");
+        eq(Rules.matchLearned("0522647171", Arrays.asList("522647171")), "522647171", "learned match local");
+        eq(Rules.matchLearned("+41791234567", Arrays.asList("522647171")), null, "learned no match");
         if (fails > 0) { System.out.println(fails + " test(s) failed"); System.exit(1); }
         System.out.println("All rule tests passed");
     }

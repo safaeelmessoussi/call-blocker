@@ -5,12 +5,14 @@ A small Android app that **rejects unwanted calls before your phone rings**. It 
 - **numbers starting with a prefix**, such as a whole country code (`+49`) or a range (`+2126…`)
 - **specific numbers**
 - optionally, **hidden / private numbers**
+- **businesses by name** (for example `Epiltech`): their SMS and WhatsApp messages are hidden, and phone numbers written in them are blocked for calls
 
 Most blocking apps let the call ring once and then hang up, so the caller learns your number is active. This app uses Android's built-in [`CallScreeningService`](https://developer.android.com/reference/android/telecom/CallScreeningService). Android asks it about each incoming call *before* ringing, and a matching call is rejected straight away. Your phone stays silent and shows no notification.
 
 Other details:
 
 - Rules are saved as soon as you add or remove them. There's no Save button.
+- Specific numbers match on their last 9 digits, so `0522647171` also matches `+212522647171` whatever country code is set.
 - Numbers are normalised, so `+49…`, `0049…` and `+49 151-…` all match. Numbers typed without a country code use **your country code**. The app detects it from the SIM, and you can change it. For example, with `+41` set, `079 123 45 67` is stored as `+41791234567`.
 - Works on **any SIM in the phone**, including a Swiss SIM, a Moroccan SIM, or both in a dual-SIM phone.
 - The app keeps a list of blocked calls (time, number, which rule matched).
@@ -36,9 +38,33 @@ Updating from an older version: install the new APK over the old one. Your rules
 - **Block a number:** type it under *Block specific numbers* and tap **Add**.
 - **Unblock:** tap **Remove** next to the entry.
 - **Pause everything:** untick **Blocking on**.
+- **Block a business:** type its name under *Blocked businesses* (for example `Epiltech`) and tap **Add**. The first time, tap **Allow notification access** and switch Call Blocker on. See [Blocking a business](#blocking-a-business).
 - **Country code:** check that *My country code* shows your SIM's country (`41` for a Swiss SIM, `212` for a Moroccan one). Tap **Set** after changing it.
 
 **Test it:** add a friend's number (or the first digits of it), ask them to call you, and check that your phone stays silent. Then remove it.
+
+## Blocking a business
+
+Some businesses send marketing by call, SMS and WhatsApp, each time from a different number. Add the business name under *Blocked businesses* to handle all three channels:
+
+| Channel | What happens |
+|---|---|
+| **SMS** (Samsung Messages, Google Messages) | Messages that mention the name, in the sender, text or links, are hidden as soon as they arrive and logged under *Blocked calls* |
+| **WhatsApp** | Same: notifications from chats or messages that mention the name are hidden |
+| **Calls** | Every phone number written in their messages, or used to send them, is added to *Numbers learned from blocked businesses*. Calls from those numbers are rejected before ringing |
+
+Names are matched ignoring case, accents, spaces and punctuation, so `Epiltech` also catches `EPIL TECH`, `Épiltech` and `tinyurl.com/epiltech-gf`. Names must have at least 3 letters.
+
+**What Android doesn't allow:**
+
+- **The message still arrives.** Only the default SMS app can stop an SMS, and no app can stop a WhatsApp message. Call Blocker removes the **notification**, so you aren't disturbed, but the message stays in the conversation list. Delete or archive that conversation when you like.
+- **The notification sound can still start.** Android plays the sound before any app can remove the notification. For SMS from a fixed sender name (like *EpilTech*), also mute that conversation once in your Messages app: open it → ⋮ → *Notifications* off (or *Mute*). For WhatsApp, turn on *Settings → Privacy → Advanced → Block unknown account messages*.
+- **Numbers that never appear in a message can't be recognised.** If they call from a brand-new number before texting from it, that first call rings. Add it under *Block specific numbers*.
+- Calls from your **contacts** are never blocked. A message from a contact that mentions a blocked business is hidden, but that contact's number isn't learned.
+
+Notification access is needed only for this feature. The app has no internet permission, so message content never leaves the phone.
+
+> Android 13 and newer: for apps installed from an APK, the *Notification access* switch may be greyed out ("Restricted setting"). Open *Settings → Apps → Call Blocker → ⋮ → Allow restricted settings* first.
 
 ## Make your number look inactive to blocked callers
 
@@ -98,6 +124,7 @@ The API 23 SDK doesn't include the newer screening APIs, so small compile-only s
 | `src/.../BlockerService.java` | The `CallScreeningService`: checks each incoming call and rejects matches |
 | `src/.../Rules.java` | Number normalisation and matching (pure Java) |
 | `src/.../Store.java` | Rules, settings and blocked-call log (SharedPreferences, saved instantly) |
+| `src/.../FilterService.java` | `NotificationListenerService`: hides SMS/WhatsApp notifications from blocked businesses and learns their numbers |
 | `src/.../MainActivity.java` | The settings screen and role activation |
 | `tests/RulesTest.java` | Matching tests, run by `build.sh` |
 | `AndroidManifest.xml` | Declares the service with `BIND_SCREENING_SERVICE` |

@@ -81,14 +81,82 @@ public final class Rules {
         return null;
     }
 
-    /** Returns the matching exact number, or null. */
+    /**
+     * Returns the matching exact number, or null. Two numbers also match when their last
+     * 9 digits are equal, so 0522647171 typed with the Swiss country code still matches
+     * +212522647171 (the national part is what counts).
+     */
     public static String matchExact(String number, List<String> numbers, String countryCode) {
         String n = normalize(number, countryCode);
         if (n.length() == 0) return null;
+        String key = suffixKey(n);
         for (String x : numbers) {
             if (n.equals(x)) return x;
+            if (key != null && key.equals(suffixKey(x))) return x;
         }
         return null;
+    }
+
+    // ---------------- business filter ----------------
+
+    /** Number of trailing digits used to recognise a number whatever its country prefix. */
+    public static final int KEY_DIGITS = 9;
+
+    /** Last 9 digits of a number, or null if it has fewer than 9 digits. */
+    public static String suffixKey(String number) {
+        String d = digitsOnly(number);
+        if (d.length() < KEY_DIGITS) return null;
+        return d.substring(d.length() - KEY_DIGITS);
+    }
+
+    /** Lower-case, accents removed, only letters and digits kept: "Épil Tech!" -> "epiltech". */
+    public static String compact(String s) {
+        if (s == null) return "";
+        String t = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) sb.append(c);
+        }
+        return sb.toString();
+    }
+
+    /** Minimum length of a business keyword, to avoid hiding messages by accident. */
+    public static final int MIN_KEYWORD = 3;
+
+    /** Returns the first business keyword found in the text (ignoring case, accents, spaces), or null. */
+    public static String matchBusiness(String text, List<String> businesses) {
+        String hay = compact(text);
+        if (hay.length() == 0) return null;
+        for (String b : businesses) {
+            String k = compact(b);
+            if (k.length() >= MIN_KEYWORD && hay.contains(k)) return b;
+        }
+        return null;
+    }
+
+    private static final java.util.regex.Pattern PHONE =
+            java.util.regex.Pattern.compile("\\+?\\d[\\d .\\-()]{6,}\\d");
+
+    /** Phone numbers (9 to 15 digits) written in a text, as found (e.g. "0522647171", "+41 79 123 45 67"). */
+    public static List<String> extractNumbers(String text) {
+        List<String> out = new ArrayList<String>();
+        if (text == null) return out;
+        java.util.regex.Matcher m = PHONE.matcher(text);
+        while (m.find()) {
+            String raw = m.group();
+            int digits = digitsOnly(raw).length();
+            if (digits >= 9 && digits <= 15 && !out.contains(raw.trim())) out.add(raw.trim());
+        }
+        return out;
+    }
+
+    /** Returns the matching learned key (last 9 digits), or null. */
+    public static String matchLearned(String number, List<String> keys) {
+        String k = suffixKey(number);
+        if (k == null) return null;
+        return keys.contains(k) ? k : null;
     }
 
     public static String join(List<String> items) {

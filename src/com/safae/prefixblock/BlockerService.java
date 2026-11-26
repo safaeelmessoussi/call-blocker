@@ -34,8 +34,10 @@ public class BlockerService extends CallScreeningService {
                 } else {
                     String x = Rules.matchExact(number, store.getNumbers(), store.getCountryCode());
                     String p = x == null ? Rules.matchPrefix(number, store.getPrefixes(), store.getCountryCode()) : null;
+                    String l = (x == null && p == null) ? Rules.matchLearned(number, store.getLearnedKeys()) : null;
                     if (x != null) { block = true; reason = "blocked number"; }
                     else if (p != null) { block = true; reason = "starts with " + p; }
+                    else if (l != null) { block = true; reason = "number of " + store.learnedBusiness(l); }
                 }
             }
         } catch (Throwable t) {
